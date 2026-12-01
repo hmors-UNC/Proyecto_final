@@ -353,6 +353,8 @@ const REG = {
   /* Solo para la voz: el texto en pantalla no se modifica */
   function paraVoz(t) {
     return String(t)
+      .replace(/(?:Q_ent\(t\)\s*)?=\s*12\s*\+\s*8\s*sen\(\s*πt\s*\/\s*12\s*\)/g, "igual a doce más 8 seno de pi por t sobre 12")
+      .replace(/\b(?:el\s+)?V\((\d+)\)/g, "el volumen al finalizar la hora $1")
       .replace(/(\d+(?:[.,]\d+)?)\s*%/g, "$1 por ciento")
       .replace(/%/g, " por ciento")
       .replace(/m³\s*\/\s*h/g, "metros cúbicos por hora")
@@ -388,10 +390,7 @@ const REG = {
     const mi = voz.token;
     const segs = [paraVoz(l.titulo)];
     partir(paraVoz(l.texto)).forEach((s) => segs.push(s));
-    if (l.extra) {
-      segs.push(paraVoz(l.extra.titulo));
-      partir(paraVoz(l.extra.texto)).forEach((s) => segs.push(s));
-    }
+    if (l.extra) partir(paraVoz(l.extra.texto)).forEach((s) => segs.push(s));
     l.opciones.forEach((o) => {
       partir(paraVoz(o.texto.replace(/^([A-Z])-\s*/, "Opción $1: "))).forEach((s) => segs.push(s));
       if (o.motivo) partir(paraVoz(o.motivo)).forEach((s) => segs.push(s));
@@ -583,7 +582,7 @@ const REG = {
     fin.replaceChildren();
     const titulo = el("h2", { class: "tit-final", id: "h-final", tabindex: "-1", text: f.titulo });
     titulo.style.outline = "none";
-    const lectura = { titulo: f.titulo, texto: f.texto, extra: { titulo: D.ui.comentario, texto: f.comentario }, opciones: [] };
+    const lectura = { titulo: f.titulo, texto: f.texto, extra: { texto: f.comentario }, opciones: [] };
     fin.append(...[figura(MM.imagenes[id]), barraVoz(lectura), titulo, el("p", { class: "txt-final", text: f.texto })].filter(Boolean));
 
     fin.append(panel("crema", D.ui.comentario, el("p", { text: f.comentario })));
