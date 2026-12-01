@@ -1,0 +1,674 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Estrategia de vaciado y acumulación en parada de mantenimiento</title>
+<style>
+:root{--terra:#B85233;--terra-h:#A24629;--terra-o:#8E3A20;--verde:#4F6838;--verde-h:#3F5230;--crema:#FBF9F5;--crema2:#F6F1E8;--borde:#E2DDD3;--gris:#8A8278;--foco:#1F4E79;--rojo:#8B1A1A;--tinta:#2B2824}
+*{box-sizing:border-box}
+[hidden]{display:none!important}
+html{font-size:18px}
+body{margin:0;padding:24px 16px 40px;background:var(--crema);color:var(--tinta);font-family:Georgia,"Times New Roman",serif;line-height:1.55}
+button,input,a{font-family:inherit}
+button:focus-visible,input:focus-visible,a:focus-visible{outline:3px solid var(--foco);outline-offset:2px}
+h1,h2,h3,p,ul,ol{margin:0}
+.tarjeta{width:100%;max-width:720px;margin:0 auto 18px;background:#fff;border:1px solid var(--borde);border-left-width:6px;border-radius:24px;box-shadow:0 2px 10px rgba(60,45,30,.08);padding:28px}
+.ac-terra{border-left-color:var(--terra)}.ac-verde{border-left-color:var(--verde)}.ac-gris{border-left-color:var(--gris)}
+.tarjeta-titulo{border-left-width:1px;padding:14px 20px;display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap}
+.titulo-sim{font-size:.95rem;font-weight:bold;flex:1 1 220px}
+.pildora{display:inline-block;background:#FDF3EF;color:var(--terra);font-weight:bold;font-size:.75rem;letter-spacing:.08em;text-transform:uppercase;padding:6px 14px;border-radius:999px;margin-bottom:14px}
+h1{font-size:1.7rem;line-height:1.25;color:#000;margin-bottom:12px}
+h2{font-size:1.4rem;line-height:1.3;margin-bottom:12px}
+.intro{color:#3d3833;margin-bottom:18px}
+.campos{background:#FDFBF7;border:1px solid var(--borde);border-radius:16px;padding:18px;margin-bottom:18px}
+.campos label{display:block;font-weight:bold;color:#000;margin-bottom:6px}
+.campos input{display:block;width:100%;height:50px;padding:0 14px;font-size:1rem;background:#fff;border:1.5px solid #CFC9BE;border-radius:12px;margin-bottom:16px;color:var(--tinta)}
+.campos input::placeholder{color:#6B655D}
+.error{color:var(--rojo);font-weight:bold;min-height:0}
+.error:empty{display:none}
+.btn{display:inline-block;min-height:48px;padding:10px 18px;font-size:1rem;font-weight:bold;color:#fff;background:var(--terra);border:0;border-radius:14px;cursor:pointer;text-align:left}
+.btn:hover,.btn:focus-visible{background:var(--terra-h)}
+.btn-ancho{width:100%}
+.btn-verde{background:var(--verde)}.btn-verde:hover,.btn-verde:focus-visible{background:var(--verde-h)}
+.btn-chico{min-height:40px;padding:6px 14px;font-size:.85rem;text-align:center}
+.enlace{display:block;margin-top:18px;padding:0;background:none;border:0;color:var(--terra-o);font-size:1rem;text-decoration:underline;cursor:pointer;text-align:left}
+.opcion{margin-bottom:14px}
+.btn-opcion{display:flex;justify-content:space-between;align-items:center;gap:12px;width:100%}
+.btn-opcion.elegida,.btn-opcion.elegida:hover,.btn-opcion.elegida:focus-visible{background:var(--terra-o);cursor:default}
+.btn-opcion[aria-disabled="true"],.btn-opcion[aria-disabled="true"]:hover,.btn-opcion[aria-disabled="true"]:focus-visible{background:#D6D2CB;color:#3A352F;cursor:not-allowed}
+.motivo{margin-top:6px;font-size:.92rem;color:#3A352F;padding-left:4px}
+.sub{font-size:1.05rem;font-weight:bold;color:var(--terra);margin-bottom:8px}
+.cons-txt{margin-bottom:16px}
+.tit-final{color:var(--verde);font-weight:bold;font-size:1.7rem;line-height:1.25;margin-bottom:10px}
+.txt-final{margin-bottom:20px}
+.panel{border:1px solid var(--borde);border-radius:16px;padding:18px;margin-bottom:18px;background:#fff}
+.panel.crema{background:var(--crema2)}.panel.vclaro{background:#EEF3E8;text-align:center;margin-bottom:0}
+.panel h3{font-size:.8rem;font-weight:bold;letter-spacing:.08em;text-transform:uppercase;color:var(--verde);border-bottom:1px solid var(--borde);padding-bottom:6px;margin-bottom:12px}
+.fila{display:flex;justify-content:space-between;align-items:flex-end;gap:16px;padding:9px 0;border-bottom:1px solid #EEE9E0}
+.fila:last-child{border-bottom:0}
+.fila dt{flex:1 1 auto;text-align:left;margin:0}
+.fila dd{flex:0 0 auto;margin:0;text-align:right;font-weight:bold;white-space:nowrap}
+.panel ol{padding-left:1.4rem}.panel li{margin-bottom:10px}
+.centro{text-align:center}
+.msg-copia{text-align:center;margin-top:10px;min-height:1.2em}
+.msg-ok{color:var(--verde)}.msg-mal{color:var(--rojo);font-weight:bold}
+.panel.vclaro .enlace{margin-top:18px}
+.lista-lim{padding-left:1.3rem;margin-bottom:20px}.lista-lim li{margin-bottom:10px}
+/* Bloque 8 · registro de resultados */
+.resultado{margin:0 0 14px;padding:14px;background:#fff;border:1.5px solid #CFC9BE;border-radius:12px;font-family:"Courier New",Courier,monospace;font-size:.85rem;line-height:1.5;color:var(--tinta);text-align:left;white-space:pre-wrap;overflow-wrap:anywhere;-webkit-user-select:text;user-select:text}
+.btn[aria-disabled="true"],.btn[aria-disabled="true"]:hover,.btn[aria-disabled="true"]:focus-visible{background:#D6D2CB;color:#3A352F;cursor:not-allowed}
+/* Bloque 7 · capa multimodal */
+.fig{margin:0 0 18px;border:1px solid var(--borde);border-radius:16px;overflow:hidden;background:var(--crema2)}
+.fig img{display:block;width:100%;height:auto;max-height:360px;object-fit:cover}
+.voz{display:flex;flex-wrap:wrap;gap:10px;margin-bottom:16px}
+.voz .btn[aria-pressed="true"]{background:var(--verde-h);box-shadow:inset 0 0 0 2px #fff}
+.btn-detener{background:#fff;color:var(--terra-o);border:1.5px solid var(--terra-o)}
+.btn-detener:hover,.btn-detener:focus-visible{background:var(--crema2);color:var(--terra-o)}
+.aviso{width:100%;max-width:720px;margin:8px auto 0;padding:0 8px;text-align:center;font-size:.75rem;line-height:1.4;color:#5F5A52}
+@media (max-width:600px){html{font-size:17px}.tarjeta{padding:20px 18px}h1{font-size:1.45rem}.tit-final{font-size:1.45rem}.fig img{max-height:240px}}
+@media (prefers-reduced-motion:reduce){*{scroll-behavior:auto!important}}
+</style>
+</head>
+<body>
+<main>
+<!-- Identificación -->
+<section id="pantalla-registro" class="tarjeta ac-terra" aria-labelledby="h-registro">
+  <span class="pildora" data-txt="ui.pildora"></span>
+  <h1 id="h-registro" data-txt="ficha.titulo"></h1>
+  <p class="intro" data-txt="ui.introRegistro"></p>
+  <form id="form-registro" novalidate>
+    <div class="campos">
+      <label for="in-nombre" data-txt="ui.etiquetaNombre"></label>
+      <input id="in-nombre" type="text" autocomplete="name" data-ph="ui.phNombre" aria-describedby="error-nombre">
+      <label for="in-legajo" data-txt="ui.etiquetaLegajo"></label>
+      <input id="in-legajo" type="text" inputmode="numeric" autocomplete="off" data-ph="ui.phLegajo">
+      <p id="error-nombre" class="error" role="alert"></p>
+    </div>
+    <button type="submit" class="btn btn-ancho" data-txt="ui.comenzar"></button>
+  </form>
+  <button type="button" class="enlace" id="enl-limites-reg" data-txt="ui.limitesEnlace"></button>
+</section>
+
+<!-- Límites del modelo -->
+<section id="pantalla-limites" class="tarjeta ac-terra" hidden aria-labelledby="h-limites">
+  <h2 id="h-limites" tabindex="-1" data-txt="ui.limitesTitulo"></h2>
+  <ul class="lista-lim" id="lista-limites"></ul>
+  <button type="button" class="btn btn-verde" id="btn-volver-limites" data-txt="ui.volver"></button>
+</section>
+
+<!-- Recorrido N1 a N5 -->
+<div id="pantalla-recorrido" hidden>
+  <header class="tarjeta tarjeta-titulo">
+    <p class="titulo-sim" data-txt="ficha.titulo"></p>
+    <button type="button" class="btn btn-verde btn-chico" id="btn-reiniciar-titulo" data-txt="ui.reiniciar"></button>
+  </header>
+  <section id="tarjeta-decision" class="tarjeta ac-terra"></section>
+  <section id="tarjeta-consecuencia" class="tarjeta ac-gris" hidden></section>
+</div>
+
+<!-- Desenlace -->
+<section id="pantalla-final" class="tarjeta ac-verde" hidden></section>
+</main>
+
+<!-- Aviso de imágenes (visible en todas las pantallas) -->
+<footer class="aviso" id="aviso-ia">
+  <p>Las imágenes de este simulador fueron generadas con inteligencia artificial y no corresponden a una planta real.</p>
+</footer>
+
+<script>
+/* ============================ DATOS ============================ */
+const DATOS = {
+  ficha: {
+    titulo: "Estrategia de vaciado y acumulación en parada de mantenimiento"
+  },
+  variables: {
+    Volumen_Tanque: { inicial: 60, decimales: 2 },
+    Cuidado_Equipos: { inicial: 5, min: 0, max: 10, entero: true }
+  },
+  reglas: {
+    decimales: 2,
+    entradaParadaAcumulada: 113.74,
+    volumenMaximo: 160,
+    horaDelNodo: { N1: 1, N2: 2, N3: 2, N4: 3, N5: 4 },
+    horaFinal: 4
+  },
+  ui: {
+    pildora: "Registro de estudiante",
+    introRegistro: "Ingresá tus datos antes de comenzar. Al finalizar la simulación, tu nombre, tu recorrido y tu resultado final, quedará registrado para el docente.",
+    etiquetaNombre: "Nombre y apellido (obligatorio)",
+    etiquetaLegajo: "Legajo o DNI (opcional)",
+    phNombre: "Ej: Clark Kent",
+    phLegajo: "Ej: 40123456",
+    comenzar: "Comenzar la simulación →",
+    errorNombre: "Ingresá tu nombre y apellido para comenzar.",
+    limitesEnlace: "Límites del modelo",
+    limitesTitulo: "Límites del modelo",
+    volver: "Volver",
+    reiniciar: "Volver a empezar",
+    continuar: "Continuar",
+    consecuencia: "Consecuencia inmediata",
+    noDisponible: "no disponible",
+    comentario: "Comentario de cierre",
+    reconstruccion: "Reconstrucción de tu recorrido",
+    resultados: "Resultados de tu recorrido",
+    etiquetas: {
+      estudiante: "Estudiante:",
+      v4: "Volumen de líquido en el tanque principal a las 04:00:",
+      v10: "Volumen de líquido en el tanque principal a las 10:00:",
+      espacio: "Espacio disponible en el tanque principal a las 10:00:",
+      derivado: "Volumen derivado al depósito auxiliar:",
+      cuidado: "Estado de conservación de las bombas y costo operativo (Número de 0 a 10. Es mejor mientras más alto sea el número):"
+    }
+  },
+  limites: [
+    "La válvula de salida se reprograma una vez por hora y responde al instante, sin rampas ni inercia. No es la norma de una planta concreta sino una simplificación del modelo. En las plantas reales se limitan los cambios de consigna para evitar golpe de ariete y rearranque de bombas.",
+    "El caudal de entrada es exactamente el pronosticado, Q_ent(t) = 12 + 8 sen(πt/12) m³/h, sin error de pronóstico y el caudal de salida tiene solo dos estados posibles mientras está operativo.",
+    "Se supone que la planta tiene un depósito auxiliar disponible y con al menos 14 m³ libres y en una planta real hay que verificarlo.",
+    "En la hora 4 (03:00) el sistema muestra deshabilitadas las opciones no disponibles explicando el motivo. En las horas 1 a 3 no hay restricciones.",
+    "En la hora 4 la derivación al depósito auxiliar se ofrece únicamente junto con la apertura moderada (16 m³/h), que es la que menos exige a las bombas. No se contempla combinarla con la apertura máxima: es una simplificación del modelo para mantener tres opciones.",
+    "Como las horas 1 a 3 no tienen restricciones y en la hora 4 el sistema deshabilita las opciones inviables, el estudiante puede llegar a un final sin haber calculado la proyección del volumen. El simulador no verifica ese cálculo. Depende de que el estudiante lo haga antes de decidir y lo contraste con el comentario de cierre.",
+    "Los valores del caso (volúmenes, caudales y límites) son ilustrativos y no corresponden a una planta real.",
+    "La variable oculta Cuidado_Equipos tiene una puntuación ilustrativa de 0 a 10. En la realidad no es una medida numérica exacta.",
+    "Las ponderaciones de los efectos (por ejemplo, el costo de habilitar la derivación) son decisiones de modelado, no mediciones."
+  ],
+  nodos: {
+    N1: { titulo: "Hora 1 (0:00 a 1:00): Perfil inicial de drenaje",
+      texto: "Sos el operador a cargo de un tanque industrial y son las 00:00 h. En 4 horas empieza una parada programada de mantenimiento de 6 horas en la cual la salida estará totalmente cerrada, pero el caudal de entrada se pronosticó que será Q_ent(t) = 12 + 8 sen(πt/12) m³/h, con t en horas medido desde las 00:00. En este momento, el tanque tiene 60 m³ y tiene que mantenerse siempre entre 30 y 160 m³. La válvula de salida se puede programar a 16 o 24 m³/h mientras opera y se reprograma cada hora, por lo que podrás programarla 4 veces (incluyendo esta) hasta el cierre total por mantenimiento. ¿En qué valor fijarás la apertura inicial de la válvula de drenaje para prevenir desbordes o vaciados durante la parada?",
+      opciones: ["N1-A", "N1-B"] },
+    N2: { titulo: "Hora 2 (1:00 a 2:00): Respuesta al máximo drenaje",
+      texto: "Durante la primera hora abriste la válvula al máximo. El nivel bajó bastante, pero el flujo genera turbulencia y alta exigencia en las bombas de vaciado. Te quedan esta y dos reprogramaciones más.",
+      opciones: ["N2-A", "N2-B"] },
+    N3: { titulo: "Hora 2 (1:00 a 2:00): Respuesta al drenaje moderado",
+      texto: "Durante la primera hora optaste por un vaciado moderado. El nivel bajó poco, conservando la energía del sistema, pero todavía queda mucho por drenar antes de la parada. Te quedan esta y dos reprogramaciones más.",
+      opciones: ["N3-A", "N3-B"] },
+    N4: { titulo: "Hora 3 (2:00 a 3:00): Reprogramación 3 de 4",
+      texto: "Quedan dos reprogramaciones antes de que la parada bloquee la salida (esta y la de las 03:00).",
+      opciones: ["N4-A", "N4-B"] },
+    N5: { titulo: "Hora 4 (3:00 a 4:00): Ajuste final previo al cierre",
+      texto: "Es la última reprogramación antes de la parada, que bloqueará la salida por 6 horas. Teniendo en cuenta el nivel acumulado en el tanque hasta el momento, y cuánto más se acumulará durante la parada, tenés que fijar la posición final de la válvula de salida antes del cierre. Las opciones que, sin derivación, dejarían el tanque fuera de la banda admisible, aparecen como no disponibles, explicando el límite que violarían. La derivación al depósito auxiliar solo se habilita si, con la apertura moderada, el volumen superará el máximo admisible.",
+      opciones: ["N5-A", "N5-B", "N5-C"] }
+  },
+  opciones: {
+    "N1-A": { texto: "A- Fijar la salida en 24 m³/h (máxima apertura) para drenar rápido", destino: "N2",
+      efectos: { Volumen_Tanque: -10.96, Cuidado_Equipos: -1 },
+      consecuencia: "Durante la primera hora las bombas de drenaje trabajan a máxima exigencia. El volumen de líquido en el tanque baja 10,96 m³." },
+    "N1-B": { texto: "B- Regular la salida a 16 m³/h (apertura moderada)", destino: "N3",
+      efectos: { Volumen_Tanque: -2.96, Cuidado_Equipos: 1 },
+      consecuencia: "Durante la primera hora las bombas de drenaje no trabajan muy exigidas. El volumen de líquido en el tanque baja 2,96 m³." },
+    "N2-A": { texto: "A- Mantener la salida en 24 m³/h durante la segunda hora", destino: "N4",
+      efectos: { Volumen_Tanque: -8.95, Cuidado_Equipos: -1 },
+      consecuencia: "Durante la segunda hora las bombas de drenaje siguen trabajando a máxima exigencia y el volumen de líquido en el tanque baja 8,95 m³." },
+    "N2-B": { texto: "B- Reducir la salida a 16 m³/h durante la segunda hora", destino: "N4",
+      efectos: { Volumen_Tanque: -0.95, Cuidado_Equipos: 1 },
+      consecuencia: "Durante la segunda hora la exigencia sobre las bombas de drenaje es menor pero el volumen de líquido en el tanque casi no cambia. Baja solo 0,95 m³." },
+    "N3-A": { texto: "A- Subir la salida a 24 m³/h durante la segunda hora", destino: "N4",
+      efectos: { Volumen_Tanque: -8.95, Cuidado_Equipos: -1 },
+      consecuencia: "Durante la segunda hora las bombas de drenaje pasan a trabajar a máxima exigencia y el volumen de líquido en el tanque baja 8,95 m³." },
+    "N3-B": { texto: "B- Mantener la salida en 16 m³/h durante la segunda hora", destino: "N4",
+      efectos: { Volumen_Tanque: -0.95, Cuidado_Equipos: 1 },
+      consecuencia: "Durante la segunda hora las bombas de drenaje siguen sin ser muy exigidas. El volumen de líquido en el tanque casi no cambia. Baja solo 0,95 m³." },
+    "N4-A": { texto: "A- Fijar la salida en 24 m³/h durante la tercera hora", destino: "N5",
+      efectos: { Volumen_Tanque: -7.14, Cuidado_Equipos: -1 },
+      consecuencia: "Durante la tercera hora, con las bombas de drenaje trabajando a máxima exigencia, el volumen de líquido en el tanque baja 7,14 m³." },
+    "N4-B": { texto: "B- Fijar la salida en 16 m³/h durante la tercera hora", destino: "N5",
+      efectos: { Volumen_Tanque: 0.86, Cuidado_Equipos: 1 },
+      consecuencia: "Durante la tercera hora, las bombas de drenaje no trabajan muy exigidas, pero el volumen de líquido en el tanque casi no cambia. Sube 0,86 m³." },
+    "N5-A": { texto: "A- Fijar la salida en 24 m³/h hasta las 04:00 (vaciado preventivo fuerte)",
+      destino: { variable: "Volumen_Tanque", op: "<=", valor: 40.56, si: "F1", no: "F2" },
+      efectos: { Volumen_Tanque: -5.67, Cuidado_Equipos: -1 },
+      habilitacion: [
+        { variable: "Volumen_Tanque", op: ">=", valor: 35.67, motivo: "No disponible porque el volumen a las 04:00 quedaría por debajo del mínimo permitido." },
+        { variable: "Volumen_Tanque", op: "<=", valor: 51.93, motivo: "No disponible porque el volumen a las 04:00 sería tan alto que, sin derivación al depósito auxiliar, el tanque superaría los 160 m³ durante la parada." }
+      ],
+      consecuencia: "Durante la cuarta hora las bombas de drenaje trabajan a máxima exigencia y el volumen de líquido en el tanque baja 5,67 m³ hasta que inicia la parada de mantenimiento." },
+    "N5-B": { texto: "B- Fijar la salida en 16 m³/h hasta las 04:00 (drenaje moderado)",
+      destino: { variable: "Volumen_Tanque", op: "<=", valor: 40.56, si: "F1", no: "F2" },
+      efectos: { Volumen_Tanque: 2.33, Cuidado_Equipos: 1 },
+      habilitacion: [
+        { variable: "Volumen_Tanque", op: "<=", valor: 43.93, motivo: "No disponible porque sin derivación al depósito auxiliar, el volumen a las 04:00 sería tan alto que el tanque superaría los 160 m³ durante la parada." }
+      ],
+      consecuencia: "Durante la cuarta hora las bombas de drenaje no trabajan muy exigidas y el volumen de líquido en el tanque sube 2,33 m³ hasta que inicia la parada de mantenimiento." },
+    "N5-C": { texto: "C- Habilitar la derivación hacia el depósito auxiliar de contingencia y fijar la salida en 16 m³/h hasta las 04:00",
+      destino: "F3",
+      efectos: { Volumen_Tanque: 2.33, Cuidado_Equipos: -2 },
+      habilitacion: [
+        { variable: "Volumen_Tanque", op: ">", valor: 43.93, motivo: "No disponible porque el volumen quedará dentro de la banda y la derivación no hace falta." }
+      ],
+      consecuencia: "Las bombas de drenaje no trabajan muy exigidas. El volumen de líquido en el tanque sube 2,33 m³ hasta que inicia la parada de mantenimiento y queda disponible el depósito auxiliar para recibir el excedente." }
+  },
+  finales: {
+    F1: { titulo: "Estrategia de máxima reserva",
+      texto: "Durante toda la parada de mantenimiento el volumen del tanque se mantuvo dentro de la banda admisible. El volumen subió sin desbordar y terminó con un margen holgado respecto del máximo admisible.",
+      comentario: "Lograste el mayor margen de seguridad compatible con el mínimo de 30 m³ y el tanque podría absorber un ingreso aproximadamente 10% mayor al pronosticado. El costo asociado fue un mayor consumo eléctrico y mayor desgaste en las bombas de drenaje. ¿Qué habría pasado con una hora más de vaciado a tasa máxima?",
+      filas: [["v4","v4"],["v10","v10"],["espacio","espacio"],["cuidado","cuidado"]] },
+    F2: { titulo: "Estrategia de equilibrio entre reserva y costos",
+      texto: "Durante toda la parada de mantenimiento el volumen del tanque se mantuvo dentro de la banda admisible. Al finalizar la misma el volumen quedó cerca del límite superior de tolerancia pero sin rebasarlo.",
+      comentario: "Balanceaste el desgaste de los equipos y el costo energético contra la reserva de volumen, y quedaste con lo justo para entrar en la banda. La contrapartida es una reserva de apenas 3 m³, que solo acepta un ingreso aproximadamente 2,6% mayor al pronosticado. ¿Cómo comprobaste que V(4) estaba dentro de la banda?",
+      filas: [["v4","v4"],["v10","v10"],["espacio","espacio"],["cuidado","cuidado"]] },
+    F3: { titulo: "Estrategia de derivación al depósito auxiliar",
+      texto: "Como el volumen al final de la parada de mantenimiento habría superado el máximo admisible, habilitaste la línea de derivación hacia el depósito auxiliar.",
+      comentario: "El tanque principal no desbordó porque se usó la línea auxiliar, con su costo operativo. El volumen derivado hacia el depósito auxiliar fue de aproximadamente 5 o 13 m³, dependiendo de cuánto drenaste antes. ¿Cuánto volumen tuvo que absorber el depósito auxiliar en tu recorrido?",
+      filas: [["v4","v4"],["v10","tope"],["derivado","derivado"],["cuidado","cuidado"]] }
+  }
+};
+
+/* ================= BLOQUE 7 · CAPA MULTIMODAL (datos) ================= */
+const MM = {
+  imagenes: {
+    N1: "img/n1.jpg", N2: "img/n2.jpg", N3: "img/n3.jpg", N4: "img/n4.jpg", N5: "img/n5.jpg",
+    F1: "img/f1.jpg", F2: "img/f2.jpg", F3: "img/f3.jpg"
+  },
+  ui: { escuchar: "Escuchar", detener: "Detener", grupo: "Lectura en voz alta" },
+  idiomaVoz: "es-AR"
+};
+
+/* ================= BLOQUE 8 · REGISTRO DE RESULTADOS (datos) ================= */
+const REG = {
+  ui: {
+    titulo: "Resumen de resultado",
+    copiar: "Copiar resultado",
+    copiaOk: "Resultado copiado al portapapeles.",
+    copiaError: "No se pudo copiar automáticamente. El resultado quedó seleccionado: copialo manualmente."
+  },
+  etiquetas: {
+    simulador: "SIMULADOR: ",
+    estudiante: "ESTUDIANTE: ",
+    recorrido: "RECORRIDO: ",
+    final: "FINAL: ",
+    variables: "VARIABLES OCULTAS: "
+  },
+  sepRecorrido: ", ",
+  sepFinal: " - ",
+  sepVariables: "; "
+};
+
+/* ============================ MOTOR ============================ */
+(function () {
+  "use strict";
+  const D = DATOS;
+  const $ = (id) => document.getElementById(id);
+  const estado = { nombre: "", legajo: "", vars: {}, camino: [], vk: {}, nodo: null, bloqueado: false, origenLimites: "registro" };
+
+  function redondear(n, dec) { const f = Math.pow(10, dec); return Math.round((n + Number.EPSILON) * f) / f; }
+  function fmt(n) {
+    const dec = D.reglas.decimales;
+    const s = redondear(n, dec).toFixed(dec);
+    const partes = s.split(".");
+    const signo = partes[0].charAt(0) === "-" ? "-" : "";
+    const ent = partes[0].replace("-", "").replace(/\B(?=(\d{3})+(?!\d))/g, ".");
+    return signo + ent + "," + partes[1];
+  }
+  function comparar(a, op, b) {
+    switch (op) { case "<": return a < b; case "<=": return a <= b; case ">": return a > b; case ">=": return a >= b; default: return false; }
+  }
+  function el(tag, props) {
+    const e = document.createElement(tag);
+    Object.keys(props || {}).forEach((k) => { if (k === "class") e.className = props[k]; else if (k === "text") e.textContent = props[k]; else e.setAttribute(k, props[k]); });
+    for (let i = 2; i < arguments.length; i++) if (arguments[i]) e.append(arguments[i]);
+    return e;
+  }
+  function ruta(path) { return path.split(".").reduce((o, k) => o[k], D); }
+
+  /* Textos estáticos desde DATOS */
+  document.querySelectorAll("[data-txt]").forEach((n) => { n.textContent = ruta(n.getAttribute("data-txt")); });
+  document.querySelectorAll("[data-ph]").forEach((n) => { n.setAttribute("placeholder", ruta(n.getAttribute("data-ph"))); });
+  D.limites.forEach((t) => $("lista-limites").append(el("li", { text: t })));
+
+  /* ===== Capa multimodal: imágenes ===== */
+  function figura(src) {
+    if (!src) return null;
+    const fig = el("figure", { class: "fig" });
+    const img = document.createElement("img");
+    img.alt = "";
+    img.decoding = "async";
+    /* si la imagen no carga, se oculta y el simulador sigue igual */
+    img.addEventListener("error", () => { fig.hidden = true; });
+    img.src = src;
+    fig.append(img);
+    return fig;
+  }
+
+  /* ===== Capa multimodal: voz (speechSynthesis del navegador) ===== */
+  const voz = {
+    ok: ("speechSynthesis" in window) && (typeof SpeechSynthesisUtterance !== "undefined"),
+    token: 0, voces: [], btn: null
+  };
+  function cargarVoces() {
+    try { voz.voces = window.speechSynthesis.getVoices() || []; } catch (e) { voz.voces = []; }
+  }
+  if (voz.ok) {
+    cargarVoces();
+    try { window.speechSynthesis.addEventListener("voiceschanged", cargarVoces); } catch (e) {}
+  }
+  function elegirVoz() {
+    const norm = (v) => String(v.lang || "").replace("_", "-").toLowerCase();
+    const prefs = ["es-ar", "es-419", "es-us", "es-mx"];
+    for (let i = 0; i < prefs.length; i++) {
+      const v = voz.voces.find((x) => norm(x) === prefs[i]);
+      if (v) return v;
+    }
+    return voz.voces.find((x) => norm(x).indexOf("es") === 0) || null;
+  }
+  /* Solo para la voz: el texto en pantalla no se modifica */
+  function paraVoz(t) {
+    return String(t)
+      .replace(/(\d+(?:[.,]\d+)?)\s*%/g, "$1 por ciento")
+      .replace(/%/g, " por ciento")
+      .replace(/m³\s*\/\s*h/g, "metros cúbicos por hora")
+      .replace(/m³/g, "metros cúbicos");
+  }
+  /* Parte en frases (y en comas si la frase es larga) para evitar cortes de Chrome en lecturas largas */
+  function partir(t) {
+    const MAX = 200, out = [];
+    (String(t).match(/[^.!?]+(?:[.!?]+|$)/g) || [String(t)]).forEach((s) => {
+      s = s.trim();
+      if (!s) return;
+      if (s.length <= MAX) { out.push(s); return; }
+      const partes = s.split(/(,\s+)/);
+      let acc = "";
+      for (let i = 0; i < partes.length; i += 2) {
+        const trozo = partes[i] + (partes[i + 1] || "");
+        if (acc && (acc + trozo).length > MAX) { out.push(acc.trim()); acc = trozo; } else acc += trozo;
+      }
+      if (acc.trim()) out.push(acc.trim());
+    });
+    return out;
+  }
+  function marcar(on) { if (voz.btn) voz.btn.setAttribute("aria-pressed", on ? "true" : "false"); }
+  function detenerVoz() {
+    if (!voz.ok) return;
+    voz.token++;
+    try { window.speechSynthesis.cancel(); } catch (e) {}
+    marcar(false);
+  }
+  function leer(l) {
+    if (!voz.ok) return;
+    detenerVoz();
+    const mi = voz.token;
+    const segs = [paraVoz(l.titulo)];
+    partir(paraVoz(l.texto)).forEach((s) => segs.push(s));
+    if (l.extra) {
+      segs.push(paraVoz(l.extra.titulo));
+      partir(paraVoz(l.extra.texto)).forEach((s) => segs.push(s));
+    }
+    l.opciones.forEach((o) => {
+      partir(paraVoz(o.texto.replace(/^([A-Z])-\s*/, "Opción $1: "))).forEach((s) => segs.push(s));
+      if (o.motivo) partir(paraVoz(o.motivo)).forEach((s) => segs.push(s));
+    });
+    const v = elegirVoz();
+    try { if (window.speechSynthesis.paused) window.speechSynthesis.resume(); } catch (e) {}
+    segs.forEach((s, i) => {
+      const u = new SpeechSynthesisUtterance(s);
+      u.lang = v ? v.lang : MM.idiomaVoz;
+      if (v) u.voice = v;
+      u.rate = 1;
+      if (i === segs.length - 1) {
+        u.onend = u.onerror = () => { if (voz.token === mi) marcar(false); };
+      }
+      window.speechSynthesis.speak(u);
+    });
+    marcar(true);
+  }
+  function barraVoz(lectura) {
+    if (!voz.ok) return null;
+    const be = el("button", { type: "button", class: "btn btn-verde btn-chico", "aria-pressed": "false", text: MM.ui.escuchar });
+    const bd = el("button", { type: "button", class: "btn btn-chico btn-detener", text: MM.ui.detener });
+    be.addEventListener("click", () => leer(lectura));
+    bd.addEventListener("click", detenerVoz);
+    voz.btn = be;
+    return el("div", { class: "voz", role: "group", "aria-label": MM.ui.grupo }, be, bd);
+  }
+  window.addEventListener("pagehide", detenerVoz);
+
+  /* Variables */
+  function reiniciarVariables() {
+    estado.vars = {};
+    Object.keys(D.variables).forEach((k) => { estado.vars[k] = Number(D.variables[k].inicial); });
+    estado.camino = []; estado.vk = {}; estado.nodo = null; estado.bloqueado = false;
+  }
+  function aplicarTopes() {
+    Object.keys(D.variables).forEach((k) => {
+      const c = D.variables[k]; let v = estado.vars[k];
+      if (c.entero) v = Math.round(v);
+      if (c.min !== undefined) v = Math.max(c.min, v);
+      if (c.max !== undefined) v = Math.min(c.max, v);
+      if (c.decimales !== undefined) v = redondear(v, c.decimales);
+      estado.vars[k] = v;
+    });
+  }
+
+  /* Pantallas */
+  const pantallas = ["pantalla-registro", "pantalla-limites", "pantalla-recorrido", "pantalla-final"];
+  function mostrar(id) { detenerVoz(); pantallas.forEach((p) => { $(p).hidden = (p !== id); }); window.scrollTo(0, 0); }
+
+  /* Registro */
+  $("form-registro").addEventListener("submit", (e) => {
+    e.preventDefault();
+    const nombre = $("in-nombre").value.trim();
+    if (!nombre) {
+      $("error-nombre").textContent = D.ui.errorNombre;
+      $("in-nombre").setAttribute("aria-invalid", "true");
+      $("in-nombre").focus();
+      return;
+    }
+    $("error-nombre").textContent = "";
+    $("in-nombre").removeAttribute("aria-invalid");
+    estado.nombre = nombre; estado.legajo = $("in-legajo").value.trim();
+    iniciar();
+  });
+  $("in-nombre").addEventListener("input", () => { if ($("in-nombre").value.trim()) { $("error-nombre").textContent = ""; $("in-nombre").removeAttribute("aria-invalid"); } });
+
+  function iniciar() { reiniciarVariables(); mostrar("pantalla-recorrido"); mostrarNodo("N1"); }
+  $("btn-reiniciar-titulo").addEventListener("click", iniciar);
+
+  /* Límites */
+  $("enl-limites-reg").addEventListener("click", () => { estado.origenLimites = "pantalla-registro"; mostrar("pantalla-limites"); $("h-limites").focus(); });
+  $("btn-volver-limites").addEventListener("click", () => {
+    mostrar(estado.origenLimites);
+    const f = estado.origenLimites === "pantalla-registro" ? $("enl-limites-reg") : $("enl-limites-fin");
+    if (f) f.focus({ preventScroll: true });
+  });
+
+  /* Nodo de decisión */
+  function evaluarHabilitacion(op) {
+    if (!op.habilitacion) return { ok: true };
+    for (const c of op.habilitacion) {
+      if (!comparar(estado.vars[c.variable], c.op, c.valor)) return { ok: false, motivo: c.motivo };
+    }
+    return { ok: true };
+  }
+  function mostrarNodo(id) {
+    detenerVoz();
+    const nodo = D.nodos[id];
+    estado.nodo = id; estado.bloqueado = false;
+    $("tarjeta-consecuencia").hidden = true; $("tarjeta-consecuencia").replaceChildren();
+    const tj = $("tarjeta-decision");
+    tj.replaceChildren();
+    const h = el("h2", { id: "h-nodo", tabindex: "-1", text: nodo.titulo });
+    h.style.outline = "none";
+    const lectura = { titulo: nodo.titulo, texto: nodo.texto, opciones: [] };
+    tj.append(...[figura(MM.imagenes[id]), barraVoz(lectura), h, el("p", { text: nodo.texto, style: "margin-bottom:20px" })].filter(Boolean));
+    const botones = [];
+    nodo.opciones.forEach((opId) => {
+      const op = D.opciones[opId];
+      const ev = evaluarHabilitacion(op);
+      lectura.opciones.push({ texto: op.texto, motivo: ev.ok ? "" : ev.motivo });
+      const cont = el("div", { class: "opcion" });
+      const btn = el("button", { type: "button", class: "btn btn-opcion", id: "btn-" + opId, "aria-label": op.texto + (ev.ok ? "" : ", " + D.ui.noDisponible) });
+      btn.append(el("span", { text: op.texto }));
+      cont.append(btn);
+      if (!ev.ok) {
+        btn.setAttribute("aria-disabled", "true");
+        btn.setAttribute("aria-describedby", "motivo-" + opId);
+        cont.append(el("p", { class: "motivo", id: "motivo-" + opId, text: ev.motivo }));
+      }
+      btn.addEventListener("click", () => {
+        if (btn.getAttribute("aria-disabled") === "true" || estado.bloqueado) return;
+        elegir(opId, botones);
+      });
+      botones.push({ id: opId, btn: btn, cond: !ev.ok });
+      tj.append(cont);
+    });
+    window.scrollTo(0, 0);
+    h.focus({ preventScroll: true });
+  }
+
+  function destinoDe(op) {
+    const d = op.destino;
+    if (typeof d === "string") return d;
+    return comparar(estado.vars[d.variable], d.op, d.valor) ? d.si : d.no;
+  }
+
+  function elegir(opId, botones) {
+    detenerVoz();
+    estado.bloqueado = true;
+    const op = D.opciones[opId];
+    const nodoId = estado.nodo;
+    const hora = D.reglas.horaDelNodo[nodoId];
+    /* 1) efectos */
+    Object.keys(op.efectos).forEach((k) => { estado.vars[k] += op.efectos[k]; });
+    aplicarTopes();
+    estado.vk[hora] = estado.vars.Volumen_Tanque;
+    estado.camino.push({ id: opId, hora: hora, texto: op.texto.replace(/^[A-Z]-\s*/, ""), consecuencia: op.consecuencia, v: estado.vars.Volumen_Tanque });
+    /* 2) destino con variables ya actualizadas */
+    const destino = destinoDe(op);
+    /* estado visual de los botones */
+    botones.forEach((b) => {
+      if (b.id === opId) {
+        b.btn.classList.add("elegida");
+        b.btn.setAttribute("aria-pressed", "true");
+        b.btn.append(el("span", { "aria-hidden": "true", text: "✓" }));
+      } else {
+        b.btn.setAttribute("aria-disabled", "true");
+      }
+    });
+    /* 3) consecuencia inmediata */
+    const tc = $("tarjeta-consecuencia");
+    const cont = el("button", { type: "button", class: "btn", text: D.ui.continuar });
+    tc.replaceChildren(el("h3", { class: "sub", text: D.ui.consecuencia }), el("p", { class: "cons-txt", text: op.consecuencia }), cont);
+    tc.hidden = false;
+    cont.focus({ preventScroll: true });
+    const reducir = window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    tc.scrollIntoView({ behavior: reducir ? "auto" : "smooth", block: "nearest" });
+    /* 4) continuar */
+    cont.addEventListener("click", () => {
+      if (destino.charAt(0) === "F") mostrarFinal(destino); else mostrarNodo(destino);
+    }, { once: true });
+  }
+
+  /* Desenlace */
+  function panel(clase, subtitulo) {
+    const p = el("div", { class: "panel " + clase });
+    if (subtitulo) p.append(el("h3", { text: subtitulo }));
+    for (let i = 2; i < arguments.length; i++) p.append(arguments[i]);
+    return p;
+  }
+  function mostrarFinal(id) {
+    detenerVoz();
+    const f = D.finales[id];
+    const r = D.reglas;
+    const v4 = estado.vk[r.horaFinal];
+    const v10 = redondear(v4 + r.entradaParadaAcumulada, 2);
+    const valores = {
+      estudiante: estado.nombre,
+      v4: fmt(v4) + " m³",
+      v10: fmt(v10) + " m³",
+      tope: String(r.volumenMaximo) + " m³",
+      espacio: fmt(r.volumenMaximo - v10) + " m³",
+      derivado: fmt(v10 - r.volumenMaximo) + " m³",
+      cuidado: String(estado.vars.Cuidado_Equipos)
+    };
+    const fin = $("pantalla-final");
+    fin.replaceChildren();
+    const titulo = el("h2", { class: "tit-final", id: "h-final", tabindex: "-1", text: f.titulo });
+    titulo.style.outline = "none";
+    const lectura = { titulo: f.titulo, texto: f.texto, extra: { titulo: D.ui.comentario, texto: f.comentario }, opciones: [] };
+    fin.append(...[figura(MM.imagenes[id]), barraVoz(lectura), titulo, el("p", { class: "txt-final", text: f.texto })].filter(Boolean));
+
+    fin.append(panel("crema", D.ui.comentario, el("p", { text: f.comentario })));
+
+    const ol = el("ol");
+    estado.camino.forEach((p) => {
+      const li = el("li");
+      li.append("Hora " + p.hora + ": elegiste ", el("strong", { text: p.texto }), ". " + p.consecuencia + " Volumen al finalizar la hora " + p.hora + ": V(" + p.hora + ") = " + fmt(p.v) + " m³");
+      ol.append(li);
+    });
+    fin.append(panel("", D.ui.reconstruccion, ol));
+
+    const dl = el("dl", { style: "margin:0" });
+    f.filas.forEach((fl) => {
+      dl.append(el("div", { class: "fila" }, el("dt", { text: D.ui.etiquetas[fl[0]] }), el("dd", { text: valores[fl[1]] })));
+    });
+    fin.append(panel("", D.ui.resultados, dl));
+
+    const ids = estado.camino.map((p) => p.id).concat([id]);
+    const resultadoTxt = textoResultado(id, f, ids);
+    const pre = el("pre", { class: "resultado", id: "texto-resultado", tabindex: "0", role: "group", "aria-label": REG.ui.titulo, text: resultadoTxt });
+    const msgRes = el("p", { class: "msg-copia", id: "msg-resultado", "aria-live": "polite" });
+    const bres = el("button", { type: "button", class: "btn", text: REG.ui.copiar });
+    bres.addEventListener("click", () => {
+      if (bres.getAttribute("aria-disabled") === "true") return;
+      copiar(resultadoTxt).then(() => { bres.setAttribute("aria-disabled", "true"); msgRes.className = "msg-copia msg-ok"; msgRes.textContent = REG.ui.copiaOk; })
+        .catch(() => { seleccionar(pre); msgRes.className = "msg-copia msg-mal"; msgRes.textContent = REG.ui.copiaError; });
+    });
+    fin.append(panel("crema", REG.ui.titulo, pre, el("div", { class: "centro" }, bres), msgRes));
+
+    const brein = el("button", { type: "button", class: "btn btn-verde", text: D.ui.reiniciar });
+    brein.addEventListener("click", iniciar);
+    const enl = el("button", { type: "button", class: "enlace", id: "enl-limites-fin", text: D.ui.limitesEnlace });
+    enl.addEventListener("click", () => { estado.origenLimites = "pantalla-final"; mostrar("pantalla-limites"); $("h-limites").focus(); });
+    fin.append(panel("vclaro", null, brein, enl));
+
+    mostrar("pantalla-final");
+    titulo.focus({ preventScroll: true });
+  }
+
+  /* Bloque 8: texto de cinco líneas con el resumen del resultado */
+  function valorVariable(k) {
+    const c = D.variables[k], v = estado.vars[k];
+    return c.entero ? String(v) : fmt(v);
+  }
+  function textoResultado(finalId, f, ids) {
+    const E = REG.etiquetas;
+    const quien = estado.legajo ? estado.nombre + " (" + estado.legajo + ")" : estado.nombre;
+    const vars = Object.keys(D.variables).map((k) => k + " = " + valorVariable(k)).join(REG.sepVariables);
+    return [
+      E.simulador + D.ficha.titulo,
+      E.estudiante + quien,
+      E.recorrido + ids.join(REG.sepRecorrido),
+      E.final + finalId + REG.sepFinal + f.titulo,
+      E.variables + vars
+    ].join("\n");
+  }
+  function seleccionar(nodo) {
+    try {
+      nodo.focus({ preventScroll: true });
+      const rango = document.createRange();
+      rango.selectNodeContents(nodo);
+      const sel = window.getSelection();
+      sel.removeAllRanges();
+      sel.addRange(rango);
+    } catch (e) {}
+  }
+
+  function copiar(texto) {
+    return new Promise((resolve, reject) => {
+      function respaldo() {
+        try {
+          const ta = document.createElement("textarea");
+          ta.value = texto; ta.setAttribute("readonly", ""); ta.style.position = "fixed"; ta.style.opacity = "0";
+          document.body.appendChild(ta); ta.select();
+          const ok = document.execCommand("copy");
+          document.body.removeChild(ta);
+          ok ? resolve() : reject();
+        } catch (e) { reject(e); }
+      }
+      if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(texto).then(resolve, respaldo);
+      else respaldo();
+    });
+  }
+})();
+</script>
+</body>
+</html>
