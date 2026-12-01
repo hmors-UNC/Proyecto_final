@@ -354,6 +354,7 @@ const REG = {
   function paraVoz(t) {
     return String(t)
       .replace(/(?:Q_ent\(t\)\s*)?=\s*12\s*\+\s*8\s*sen\(\s*πt\s*\/\s*12\s*\)/g, "igual a doce más 8 seno de pi por t sobre 12")
+      .replace(/medido desde las 00:00/g, "medido desde las cero horas")
       .replace(/\b(?:el\s+)?V\((\d+)\)/g, "el volumen al finalizar la hora $1")
       .replace(/(\d+(?:[.,]\d+)?)\s*%/g, "$1 por ciento")
       .replace(/%/g, " por ciento")
